@@ -73,7 +73,7 @@ export const compareProducts = createServerFn({ method: "POST" })
       try {
         const google = createGoogleGenerativeAI({ apiKey: key });
         const result = streamText({
-          model: google("gemini-3.6-flash"),
+          model: google("gemini-2.0-flash"),
           prompt: buildComparePrompt(products, preferencesText(preferences)),
         });
         const parsed = extractJson(await result.text) as {

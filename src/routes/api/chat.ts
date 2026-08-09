@@ -31,6 +31,24 @@ function createSupabaseFetch(supabaseKey: string): typeof fetch {
 
     headers.set("apikey", supabaseKey);
 
+    if (typeof Request !== "undefined" && input instanceof Request) {
+      const clonedRequest = input.clone();
+      const newInit: RequestInit = {
+        ...init,
+        method: clonedRequest.method,
+        headers,
+      };
+
+      if (clonedRequest.method !== "GET" && clonedRequest.method !== "HEAD") {
+        newInit.body = clonedRequest.body;
+        if (clonedRequest.body) {
+          (newInit as any).duplex = "half";
+        }
+      }
+
+      return fetch(new Request(clonedRequest.url, newInit));
+    }
+
     return fetch(input, {
       ...init,
       headers,
@@ -134,7 +152,7 @@ export const Route = createFileRoute("/api/chat")({
             apiKey: geminiKey,
           });
 
-          const model = google("gemini-3.6-flash");
+          const model = google("gemini-2.0-flash");
 
           // -----------------------------------------
           // USER PREFERENCES

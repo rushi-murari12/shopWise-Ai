@@ -27,7 +27,21 @@ function createSupabaseFetch(supabaseKey: string): typeof fetch {
     headers.set("apikey", supabaseKey);
     
     if (typeof Request !== "undefined" && input instanceof Request) {
-      return fetch(new Request(input, { ...init, headers }));
+      const clonedRequest = input.clone();
+      const newInit: RequestInit = {
+        ...init,
+        method: clonedRequest.method,
+        headers,
+      };
+
+      if (clonedRequest.method !== "GET" && clonedRequest.method !== "HEAD") {
+        newInit.body = clonedRequest.body;
+        if (clonedRequest.body) {
+          (newInit as any).duplex = "half";
+        }
+      }
+
+      return fetch(new Request(clonedRequest.url, newInit));
     }
     return fetch(input, { ...init, headers });
   };
