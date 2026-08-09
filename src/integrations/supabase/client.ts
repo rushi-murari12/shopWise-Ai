@@ -25,6 +25,10 @@ function createSupabaseFetch(supabaseKey: string): typeof fetch {
     }
 
     headers.set("apikey", supabaseKey);
+    
+    if (typeof Request !== "undefined" && input instanceof Request) {
+      return fetch(new Request(input, { ...init, headers }));
+    }
     return fetch(input, { ...init, headers });
   };
 }
