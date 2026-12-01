@@ -3,6 +3,7 @@ import { streamText } from "ai";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { searchLiveProducts } from "@/lib/firecrawl-search.functions";
+import { formatGeminiError, getGeminiApiKey, getGeminiModelId } from "@/lib/gemini-errors";
 import {
   baseProduct,
   buildComparePrompt,
@@ -66,14 +67,14 @@ export const compareProducts = createServerFn({ method: "POST" })
     let recommendation = "";
     let bestOverallId: string | null = null;
 
-    const key = process.env["GOOGLE_GEMINI_API_KEY"];
+    const key = getGeminiApiKey();
     if (!key) {
-      aiError = "AI insights are not configured (Missing GOOGLE_GEMINI_API_KEY).";
+      aiError = "AI insights are not configured (Missing GEMINI_API_KEY).";
     } else {
       try {
         const google = createGoogleGenerativeAI({ apiKey: key });
         const result = streamText({
-          model: google("gemini-2.0-flash"),
+          model: google(getGeminiModelId()),
           prompt: buildComparePrompt(products, preferencesText(preferences)),
         });
         const parsed = extractJson(await result.text) as {
@@ -125,12 +126,7 @@ export const compareProducts = createServerFn({ method: "POST" })
         }
       } catch (err) {
         console.error("compareProducts AI error", err);
-        const message = err instanceof Error ? err.message : "";
-        aiError = /429/.test(message)
-          ? "AI is rate limited right now — retry in a moment."
-          : /402/.test(message)
-            ? "AI credits are exhausted. Add credits to re-enable AI insights."
-            : "AI insights are unavailable right now — showing the data we have.";
+        aiError = formatGeminiError(err);
       }
     }
 

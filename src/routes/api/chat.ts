@@ -4,6 +4,7 @@ import { createGoogleGenerativeAI } from "@ai-sdk/google";
 import { z } from "zod";
 import { createClient } from "@supabase/supabase-js";
 import { searchLiveProducts } from "@/lib/firecrawl-search.functions";
+import { formatGeminiError, getGeminiApiKey, getGeminiModelId } from "@/lib/gemini-errors";
 import type { Database } from "@/integrations/supabase/types";
 
 function isNewSupabaseApiKey(value: string): boolean {
@@ -115,13 +116,22 @@ export const Route = createFileRoute("/api/chat")({
     handlers: {
       POST: async ({ request }) => {
         try {
-          const { messages } = (await request.json()) as {
-            messages?: unknown;
-          };
-
-          if (!Array.isArray(messages)) {
-            return new Response("Messages are required", {
+          let payload: { messages?: unknown };
+          try {
+            payload = (await request.json()) as { messages?: unknown };
+          } catch {
+            return new Response("Malformed JSON request body.", {
               status: 400,
+              headers: { "Content-Type": "text/plain; charset=utf-8" },
+            });
+          }
+
+          const { messages } = payload;
+
+          if (!Array.isArray(messages) || messages.length === 0) {
+            return new Response("Messages array is required.", {
+              status: 400,
+              headers: { "Content-Type": "text/plain; charset=utf-8" },
             });
           }
 
@@ -135,24 +145,25 @@ export const Route = createFileRoute("/api/chat")({
           // GEMINI
           // -----------------------------------------
 
-          const geminiKey =
-            process.env.GEMINI_API_KEY ||
-            process.env.GOOGLE_GENERATIVE_AI_API_KEY ||
-            process.env.GOOGLE_GEMINI_API_KEY;
+          const geminiKey = getGeminiApiKey();
 
           if (!geminiKey) {
             console.error("Gemini API key is missing");
 
-            return new Response("Missing Gemini API key. Add GEMINI_API_KEY to your .env file.", {
-              status: 500,
-            });
+            return new Response(
+              "Missing Gemini API key. Add a valid GEMINI_API_KEY to your server environment.",
+              {
+                status: 500,
+                headers: { "Content-Type": "text/plain; charset=utf-8" },
+              },
+            );
           }
 
           const google = createGoogleGenerativeAI({
             apiKey: geminiKey,
           });
 
-          const model = google("gemini-2.0-flash");
+          const model = google(getGeminiModelId());
 
           // -----------------------------------------
           // USER PREFERENCES
@@ -300,12 +311,25 @@ Be concise but useful.
           // AI RESPONSE
           // -----------------------------------------
 
+          let modelMessages;
+          try {
+            modelMessages = await convertToModelMessages(messages as UIMessage[]);
+          } catch (err) {
+            console.error("Malformed chat messages:", err);
+            return new Response("Invalid chat message format.", {
+              status: 400,
+              headers: { "Content-Type": "text/plain; charset=utf-8" },
+            });
+          }
+
           const result = streamText({
             model,
             system: systemPrompt,
             stopWhen: isStepCount(5),
-
-            messages: await convertToModelMessages(messages as UIMessage[]),
+            messages: modelMessages,
+            onError: ({ error }) => {
+              console.error("Gemini streamText error:", formatGeminiError(error));
+            },
 
             tools: {
               // -------------------------------------
@@ -424,16 +448,23 @@ Be concise but useful.
 
           return result.toUIMessageStreamResponse({
             originalMessages: messages as UIMessage[],
+            onError: (error) => {
+              const message = formatGeminiError(error);
+              console.error("Chat stream error:", message);
+              return message;
+            },
           });
         } catch (error) {
-          console.error("Chat API error:", error);
-
           if (error instanceof Response) {
             return error;
           }
 
-          return new Response("Something went wrong while processing your message.", {
+          const message = formatGeminiError(error);
+          console.error("Chat API error:", message, error);
+
+          return new Response(message, {
             status: 500,
+            headers: { "Content-Type": "text/plain; charset=utf-8" },
           });
         }
       },

@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import {
   ArrowDownRight,
   Bell,
@@ -5,11 +6,13 @@ import {
   GitCompare,
   Heart,
   LineChart,
-  ShoppingBag,
+  ShoppingCart,
   Trash2,
 } from "lucide-react";
 import type { DemoProduct } from "@/lib/demo-products";
 import type { TrackedItem } from "@/hooks/use-saved";
+import type { WishlistProduct } from "@/lib/wishlist";
+import { useCart } from "@/hooks/use-saved";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -21,14 +24,25 @@ import {
 } from "@/components/ui/sheet";
 import { money } from "./ProductCard";
 
-function Empty({ icon: Icon, title, hint }: { icon: typeof Heart; title: string; hint: string }) {
+function Empty({
+  icon: Icon,
+  title,
+  hint,
+  action,
+}: {
+  icon: typeof Heart;
+  title: string;
+  hint: string;
+  action?: React.ReactNode;
+}) {
   return (
-    <div className="mt-10 flex flex-col items-center gap-2 text-center">
-      <div className="grid h-12 w-12 place-items-center rounded-2xl bg-muted text-muted-foreground">
-        <Icon className="h-5 w-5" />
+    <div className="mt-10 flex flex-col items-center gap-3 text-center">
+      <div className="grid h-14 w-14 place-items-center rounded-2xl bg-muted text-muted-foreground">
+        <Icon className="h-6 w-6" />
       </div>
-      <p className="text-sm font-semibold">{title}</p>
-      <p className="max-w-[240px] text-xs text-muted-foreground">{hint}</p>
+      <p className="text-base font-semibold">{title}</p>
+      <p className="max-w-[260px] text-xs text-muted-foreground">{hint}</p>
+      {action}
     </div>
   );
 }
@@ -44,20 +58,21 @@ export function WishlistPanel({
 }: {
   open: boolean;
   onOpenChange: (v: boolean) => void;
-  products: DemoProduct[];
-  onRemove: (id: string) => void;
-  onTrack: (p: DemoProduct) => void;
-  onCompare?: (p: DemoProduct) => void;
+  products: WishlistProduct[];
+  onRemove: (item: WishlistProduct) => void;
+  onTrack?: (p: WishlistProduct) => void;
+  onCompare?: (p: WishlistProduct) => void;
   comparedIds?: string[];
 }) {
-  const total = products.reduce((t, p) => t + p.price, 0);
+  const { add: addToCart } = useCart();
+  const total = products.reduce((t, p) => t + (p.price ?? 0), 0);
 
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent side="right" className="w-[92vw] max-w-md overflow-y-auto">
         <SheetHeader>
           <SheetTitle className="flex items-center gap-2">
-            <Heart className="h-4 w-4 text-destructive" /> Wishlist
+            <Heart className="h-4 w-4 fill-rose-500 text-rose-500" /> Wishlist
           </SheetTitle>
           <SheetDescription>
             {products.length
@@ -69,35 +84,56 @@ export function WishlistPanel({
         {products.length === 0 ? (
           <Empty
             icon={Heart}
-            title="Your wishlist is empty"
+            title="Your wishlist is waiting!"
             hint="Tap the heart on any product to save it here for later."
+            action={
+              <Button size="sm" className="mt-1 rounded-xl" asChild>
+                <Link to="/search" onClick={() => onOpenChange(false)}>
+                  Continue Shopping
+                </Link>
+              </Button>
+            }
           />
         ) : (
           <div className="mt-4 space-y-3">
             {products.map((p) => (
-              <div
-                key={p.id}
-                className="flex gap-3 rounded-2xl border border-border/60 bg-card/70 p-2.5 backdrop-blur"
-              >
+              <div key={p.id} className="flex gap-3 rounded-2xl border border-border bg-card p-3">
                 <img
                   src={p.image}
                   alt={p.name}
-                  className="h-16 w-16 shrink-0 rounded-xl object-cover"
+                  className="h-16 w-16 shrink-0 rounded-xl bg-muted object-cover"
                 />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-semibold">{p.name}</p>
+                  <Link
+                    to="/product/$id"
+                    params={{ id: p.id }}
+                    onClick={() => onOpenChange(false)}
+                    className="block truncate text-sm font-semibold hover:text-primary"
+                  >
+                    {p.name}
+                  </Link>
                   <p className="text-xs text-muted-foreground">
-                    {money(p.price)} · {p.retailer}
+                    {p.price != null ? money(p.price, p.currency ?? "USD") : "See retailer"} ·{" "}
+                    {p.retailer}
                   </p>
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     <Button
                       size="sm"
-                      variant="outline"
-                      className="h-7 rounded-lg px-2 text-[11px]"
-                      onClick={() => onTrack(p)}
+                      className="h-7 rounded-lg bg-gradient-brand px-2 text-[11px] text-white hover:opacity-90"
+                      onClick={() => addToCart(p, 1)}
                     >
-                      <LineChart className="mr-1 h-3 w-3" /> Track price
+                      <ShoppingCart className="mr-1 h-3 w-3" /> Add to cart
                     </Button>
+                    {onTrack && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="h-7 rounded-lg px-2 text-[11px]"
+                        onClick={() => onTrack(p)}
+                      >
+                        <LineChart className="mr-1 h-3 w-3" /> Track
+                      </Button>
+                    )}
                     {onCompare && (
                       <Button
                         size="sm"
@@ -109,23 +145,24 @@ export function WishlistPanel({
                         {comparedIds.includes(p.id) ? "Added" : "Compare"}
                       </Button>
                     )}
-                    <Button
-                      size="sm"
-                      className="h-7 rounded-lg bg-gradient-brand px-2 text-[11px] text-primary-foreground hover:opacity-90"
-                    >
-                      <ShoppingBag className="mr-1 h-3 w-3" /> Buy
-                    </Button>
                   </div>
                 </div>
                 <button
+                  type="button"
                   aria-label={`Remove ${p.name} from wishlist`}
-                  onClick={() => onRemove(p.id)}
-                  className="grid h-7 w-7 shrink-0 place-items-center self-start rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
+                  onClick={() => onRemove(p)}
+                  className="grid h-7 w-7 shrink-0 place-items-center self-start rounded-lg text-muted-foreground hover:bg-muted hover:text-destructive"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
               </div>
             ))}
+
+            <Button variant="outline" className="w-full rounded-xl" asChild>
+              <Link to="/wishlist" onClick={() => onOpenChange(false)}>
+                Open full wishlist page
+              </Link>
+            </Button>
           </div>
         )}
       </SheetContent>
@@ -176,10 +213,7 @@ export function PriceTrackerPanel({
                 ((product.price - item.targetPrice) / item.targetPrice) * 100,
               );
               return (
-                <div
-                  key={item.id}
-                  className="rounded-2xl border border-border/60 bg-card/70 p-3 backdrop-blur"
-                >
+                <div key={item.id} className="rounded-2xl border border-border bg-card p-3">
                   <div className="flex gap-3">
                     <img
                       src={product.image}
@@ -193,6 +227,7 @@ export function PriceTrackerPanel({
                       </p>
                     </div>
                     <button
+                      type="button"
                       aria-label={`Stop tracking ${product.name}`}
                       onClick={() => onUntrack(item.id)}
                       className="grid h-7 w-7 shrink-0 place-items-center self-start rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"

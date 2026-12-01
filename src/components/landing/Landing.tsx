@@ -1,5 +1,6 @@
 import { Nav } from "./Nav";
 import { Hero } from "./Hero";
+import { FeaturedCatalog } from "./FeaturedCatalog";
 import { Brands } from "./Brands";
 import { CoreCapabilities } from "./CoreCapabilities";
 import { Features } from "./Features";
@@ -15,6 +16,7 @@ export function Landing() {
       <Nav />
       <main>
         <Hero />
+        <FeaturedCatalog />
         <Brands />
         <CoreCapabilities />
         <Features />

@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import type { Json } from "@/integrations/supabase/types";
+import { z } from "zod";
 
 export type SavedMessage = {
   id: string;
@@ -119,20 +120,26 @@ export const updateThreadTitle = createServerFn({ method: "POST" })
 
 export const deleteThread = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { threadId: string }) => input)
+  .inputValidator((input: unknown) => z.object({ threadId: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
-    // Delete associated messages first to satisfy foreign key constraints
-    await context.supabase
+    // Delete associated messages first (restricted to authenticated user)
+    const { error: msgError } = await context.supabase
       .from("messages")
       .delete()
       .eq("thread_id", data.threadId)
       .eq("user_id", context.userId);
+    if (msgError) throw msgError;
 
-    const { error } = await context.supabase
+    // Delete the thread itself (restricted to authenticated user + RLS)
+    const { data: deleted, error } = await context.supabase
       .from("threads")
       .delete()
       .eq("id", data.threadId)
-      .eq("user_id", context.userId);
+      .eq("user_id", context.userId)
+      .select("id");
     if (error) throw error;
-    return { ok: true };
+    if (!deleted || deleted.length === 0) {
+      throw new Error("Conversation not found or permission denied.");
+    }
+    return { ok: true, deletedId: data.threadId };
   });

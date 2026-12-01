@@ -2,11 +2,11 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { lovable } from "@/integrations/lovable/index";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Logo } from "@/components/landing/Logo";
+import { AppNavbar } from "@/components/AppNavbar";
 
 // Validate `next` as a same-origin relative path before honoring it.
 function safeNext(next: string | undefined): string {
@@ -117,13 +117,17 @@ function LoginPage() {
   }
 
   return (
-    <div className="relative min-h-screen bg-background">
-      <div className="pointer-events-none absolute inset-0 bg-mesh opacity-60" />
-      <main className="relative mx-auto flex min-h-screen max-w-md flex-col justify-center px-4 py-10">
+    <div className="relative flex min-h-screen flex-col bg-background">
+      <AppNavbar />
+      <div className="pointer-events-none fixed inset-0 bg-mesh opacity-50" />
+      <main className="relative mx-auto flex w-full max-w-md flex-1 flex-col justify-center px-4 py-10">
         <Link to="/" className="mb-8 self-center">
           <Logo />
         </Link>
-        <section className="glass rounded-3xl p-8 shadow-glow" aria-labelledby="login-title">
+        <section
+          className="rounded-3xl border border-border bg-card p-8 shadow-soft"
+          aria-labelledby="login-title"
+        >
           <h1 id="login-title" className="text-2xl font-bold tracking-tight">
             {mode === "signin" ? "Welcome back" : "Create your account"}
           </h1>
