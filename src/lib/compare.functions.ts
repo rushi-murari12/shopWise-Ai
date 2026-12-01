@@ -22,7 +22,7 @@ import {
 
 export const compareProducts = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => CompareInputSchema.parse(input))
+  .validator((input: unknown) => CompareInputSchema.parse(input))
   .handler(async ({ data, context }): Promise<ComparisonResult> => {
     const { supabase, userId } = context;
     const products = data.products.map(baseProduct);

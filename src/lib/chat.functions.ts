@@ -25,7 +25,7 @@ export const listThreads = createServerFn({ method: "GET" })
 
 export const createThread = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { title?: string }) => input)
+  .validator((input: { title?: string }) => input)
   .handler(async ({ data, context }) => {
     const { data: thread, error } = await context.supabase
       .from("threads")
@@ -41,7 +41,7 @@ export const createThread = createServerFn({ method: "POST" })
 
 export const loadThreadMessages = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { threadId: string }) => input)
+  .validator((input: { threadId: string }) => input)
   .handler(async ({ data, context }) => {
     const { data: rows, error } = await context.supabase
       .from("messages")
@@ -64,7 +64,7 @@ export const loadThreadMessages = createServerFn({ method: "POST" })
 
 export const saveMessages = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator(
+  .validator(
     (input: {
       threadId: string;
       messages: Array<{
@@ -107,7 +107,7 @@ export const saveMessages = createServerFn({ method: "POST" })
 
 export const updateThreadTitle = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: { threadId: string; title: string }) => input)
+  .validator((input: { threadId: string; title: string }) => input)
   .handler(async ({ data, context }) => {
     const { error } = await context.supabase
       .from("threads")
@@ -120,7 +120,7 @@ export const updateThreadTitle = createServerFn({ method: "POST" })
 
 export const deleteThread = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => z.object({ threadId: z.string().uuid() }).parse(input))
+  .validator((input: unknown) => z.object({ threadId: z.string().uuid() }).parse(input))
   .handler(async ({ data, context }) => {
     // Delete associated messages first (restricted to authenticated user)
     const { error: msgError } = await context.supabase

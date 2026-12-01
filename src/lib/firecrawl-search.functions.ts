@@ -128,7 +128,7 @@ const STORE_QUERIES = [
 ];
 
 export const searchLiveProducts = createServerFn({ method: "POST" })
-  .inputValidator((input: { query: string; limit?: number }) => ({
+  .validator((input: { query: string; limit?: number }) => ({
     query: String(input.query || "").slice(0, 200),
     limit: Math.min(Math.max(Number(input.limit) || 40, 1), 60),
   }))

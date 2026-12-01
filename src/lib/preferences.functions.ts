@@ -138,7 +138,7 @@ export const getUserPreferences = createServerFn({ method: "GET" })
 
 export const saveUserPreferences = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => PreferencesInputSchema.parse(input))
+  .validator((input: unknown) => PreferencesInputSchema.parse(input))
   .handler(async ({ data: { data }, context }) => {
     const { supabase, userId } = context;
 
@@ -197,7 +197,7 @@ export const saveUserPreferences = createServerFn({ method: "POST" })
 
 export const saveWishlistItems = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) =>
+  .validator((input: unknown) =>
     z.object({ items: z.array(WishlistProductSchema) }).parse(input),
   )
   .handler(async ({ data, context }) => {
@@ -250,7 +250,7 @@ export const getUserProfile = createServerFn({ method: "GET" })
 
 export const updateUserProfile = createServerFn({ method: "POST" })
   .middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) =>
+  .validator((input: unknown) =>
     z.object({ full_name: z.string().trim().max(120).nullable() }).parse(input),
   )
   .handler(async ({ data, context }) => {
