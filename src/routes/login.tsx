@@ -39,6 +39,35 @@ export const Route = createFileRoute("/login")({
   component: LoginPage,
 });
 
+const AUTH_NEXT_KEY = "shopora.auth.next";
+
+function readPendingNext(): string | undefined {
+  if (typeof window === "undefined") return undefined;
+  try {
+    return window.sessionStorage.getItem(AUTH_NEXT_KEY) || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function savePendingNext(value: string) {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.setItem(AUTH_NEXT_KEY, value);
+  } catch {
+    /* ignore */
+  }
+}
+
+function clearPendingNext() {
+  if (typeof window === "undefined") return;
+  try {
+    window.sessionStorage.removeItem(AUTH_NEXT_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
 function LoginPage() {
   const { next } = Route.useSearch();
   const [mode, setMode] = useState<"signin" | "signup">("signin");
@@ -51,7 +80,9 @@ function LoginPage() {
   useEffect(() => {
     let active = true;
     const redirectToNext = () => {
-      window.location.assign(safeNext(next));
+      const target = safeNext(next || readPendingNext());
+      clearPendingNext();
+      window.location.assign(target);
     };
 
     const queryParams = new URLSearchParams(window.location.search);
@@ -102,12 +133,13 @@ function LoginPage() {
     const trimmedEmail = email.trim();
     try {
       if (mode === "signup") {
+        const targetNext = safeNext(next);
+        savePendingNext(targetNext);
         const { data, error } = await supabase.auth.signUp({
           email: trimmedEmail,
           password,
           options: {
-            emailRedirectTo:
-              window.location.origin + "/login?next=" + encodeURIComponent(safeNext(next)),
+            emailRedirectTo: `${window.location.origin}/login`,
           },
         });
         if (error) throw error;
@@ -143,10 +175,11 @@ function LoginPage() {
     setNotice(null);
 
     try {
+      savePendingNext(safeNext(next));
       const { error } = await supabase.auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: `${window.location.origin}/login?next=${encodeURIComponent(safeNext(next))}`,
+          redirectTo: `${window.location.origin}/login`,
         },
       });
 
