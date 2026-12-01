@@ -78,16 +78,27 @@ export function AppNavbar({
 
   useEffect(() => {
     let active = true;
-    void supabase.auth.getSession().then(({ data }) => {
-      if (active) setUser(data.session?.user ?? null);
-    });
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user ?? null);
-    });
-    return () => {
-      active = false;
-      sub.subscription.unsubscribe();
-    };
+    try {
+      void supabase.auth
+        .getSession()
+        .then(({ data }) => {
+          if (active) setUser(data.session?.user ?? null);
+        })
+        .catch(() => {
+          if (active) setUser(null);
+        });
+      const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+        setUser(session?.user ?? null);
+      });
+      return () => {
+        active = false;
+        sub.subscription.unsubscribe();
+      };
+    } catch {
+      return () => {
+        active = false;
+      };
+    }
   }, []);
 
   const userName =

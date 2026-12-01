@@ -13,6 +13,7 @@ import { Toaster } from "sonner";
 
 import appCss from "../styles.css?url";
 import { ShopProvider } from "../components/ShopProvider";
+import { getPublicSupabaseConfig } from "../integrations/supabase/client";
 
 function NotFoundComponent() {
   return (
@@ -111,10 +112,21 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 });
 
 function RootShell({ children }: { children: ReactNode }) {
+  const publicEnv = getPublicSupabaseConfig();
+  const serializedPublicEnv = JSON.stringify({
+    supabaseUrl: publicEnv.supabaseUrl ?? "",
+    supabasePublishableKey: publicEnv.supabasePublishableKey ?? "",
+  });
+
   return (
     <html lang="en">
       <head>
         <HeadContent />
+        <script
+          dangerouslySetInnerHTML={{
+            __html: `window.__SHOPORA_ENV__=${serializedPublicEnv};`,
+          }}
+        />
         <script
           dangerouslySetInnerHTML={{
             __html: `

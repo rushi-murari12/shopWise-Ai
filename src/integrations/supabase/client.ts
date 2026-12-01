@@ -47,19 +47,45 @@ function createSupabaseFetch(supabaseKey: string): typeof fetch {
   };
 }
 
+export type PublicSupabaseConfig = {
+  supabaseUrl?: string;
+  supabasePublishableKey?: string;
+};
+
+export function getPublicSupabaseConfig(): PublicSupabaseConfig {
+  const winEnv =
+    typeof window !== "undefined"
+      ? (window as Window & { __SHOPORA_ENV__?: PublicSupabaseConfig }).__SHOPORA_ENV__
+      : undefined;
+  const serverEnv = typeof process !== "undefined" ? process.env : undefined;
+
+  const supabaseUrl =
+    import.meta.env.VITE_SUPABASE_URL ||
+    winEnv?.supabaseUrl ||
+    serverEnv?.SUPABASE_URL ||
+    serverEnv?.VITE_SUPABASE_URL;
+
+  const supabasePublishableKey =
+    import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
+    winEnv?.supabasePublishableKey ||
+    serverEnv?.SUPABASE_PUBLISHABLE_KEY ||
+    serverEnv?.VITE_SUPABASE_PUBLISHABLE_KEY;
+
+  return { supabaseUrl, supabasePublishableKey };
+}
+
 function createSupabaseClient() {
-  // Use import.meta.env for client-side (Vite build-time replacement)
-  // Fall back to process.env for SSR (server-side rendering)
-  const SUPABASE_URL = import.meta.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL;
-  const SUPABASE_PUBLISHABLE_KEY =
-    import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_PUBLISHABLE_KEY;
+  const { supabaseUrl: SUPABASE_URL, supabasePublishableKey: SUPABASE_PUBLISHABLE_KEY } =
+    getPublicSupabaseConfig();
 
   if (!SUPABASE_URL || !SUPABASE_PUBLISHABLE_KEY) {
     const missing = [
-      ...(!SUPABASE_URL ? ["SUPABASE_URL"] : []),
-      ...(!SUPABASE_PUBLISHABLE_KEY ? ["SUPABASE_PUBLISHABLE_KEY"] : []),
+      ...(!SUPABASE_URL ? ["VITE_SUPABASE_URL / SUPABASE_URL"] : []),
+      ...(!SUPABASE_PUBLISHABLE_KEY
+        ? ["VITE_SUPABASE_PUBLISHABLE_KEY / SUPABASE_PUBLISHABLE_KEY"]
+        : []),
     ];
-    const message = `Missing Supabase environment variable(s): ${missing.join(", ")}. Check your environment configuration.`;
+    const message = `Missing Supabase environment variable(s): ${missing.join(", ")}. Add them in Vercel Environment Variables and redeploy.`;
     console.error(`[Supabase] ${message}`);
     throw new Error(message);
   }

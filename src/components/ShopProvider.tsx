@@ -228,29 +228,41 @@ export function ShopProvider({ children }: { children: ReactNode }) {
       }
     };
 
-    void supabase.auth.getSession().then(({ data }) => {
-      handleSession(data.session?.user?.id ?? null);
-    });
+    try {
+      void supabase.auth
+        .getSession()
+        .then(({ data }) => {
+          handleSession(data.session?.user?.id ?? null);
+        })
+        .catch(() => {
+          handleSession(null);
+        });
 
-    const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === "SIGNED_OUT") {
-        handleSession(null);
-      } else if (
-        event === "SIGNED_IN" ||
-        event === "TOKEN_REFRESHED" ||
-        event === "INITIAL_SESSION"
-      ) {
-        const nextUid = session?.user?.id ?? null;
-        if (nextUid !== userIdRef.current) {
-          handleSession(nextUid);
+      const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
+        if (event === "SIGNED_OUT") {
+          handleSession(null);
+        } else if (
+          event === "SIGNED_IN" ||
+          event === "TOKEN_REFRESHED" ||
+          event === "INITIAL_SESSION"
+        ) {
+          const nextUid = session?.user?.id ?? null;
+          if (nextUid !== userIdRef.current) {
+            handleSession(nextUid);
+          }
         }
-      }
-    });
+      });
 
-    return () => {
-      active = false;
-      sub.subscription.unsubscribe();
-    };
+      return () => {
+        active = false;
+        sub.subscription.unsubscribe();
+      };
+    } catch {
+      handleSession(null);
+      return () => {
+        active = false;
+      };
+    }
   }, [syncUserWishlistFromDb]);
 
   // Persist cart changes

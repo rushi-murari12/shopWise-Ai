@@ -17,14 +17,22 @@ export const Route = createFileRoute("/_authenticated")({
         } as User,
       };
     }
-    const { data } = await supabase.auth.getSession();
-    if (!data.session?.user) {
+    try {
+      const { data } = await supabase.auth.getSession();
+      if (!data.session?.user) {
+        throw redirect({
+          to: "/login",
+          search: { next: location.href },
+        });
+      }
+      return { user: data.session.user };
+    } catch (err) {
+      if (err && typeof err === "object" && "statusCode" in err) throw err;
       throw redirect({
         to: "/login",
         search: { next: location.href },
       });
     }
-    return { user: data.session.user };
   },
   component: () => <Outlet />,
 });

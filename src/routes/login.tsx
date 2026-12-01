@@ -15,9 +15,26 @@ function safeNext(next: string | undefined): string {
   return next;
 }
 
+function formatAuthError(err: unknown): string {
+  const raw =
+    err instanceof Error
+      ? err.message
+      : err &&
+          typeof err === "object" &&
+          "message" in err &&
+          typeof (err as { message: unknown }).message === "string"
+        ? (err as { message: string }).message
+        : "Something went wrong";
+
+  if (/failed to fetch|networkerror|load failed/i.test(raw)) {
+    return "Unable to reach the authentication server. Check your internet connection and Supabase configuration.";
+  }
+  return raw;
+}
+
 export const Route = createFileRoute("/login")({
   validateSearch: (s: Record<string, unknown>) => ({
-    next: typeof s.next === "string" && s.next.startsWith("/") ? s.next : "/search",
+    next: typeof s.next === "string" && s.next.startsWith("/") ? s.next : undefined,
   }),
   component: LoginPage,
 });
@@ -37,32 +54,56 @@ function LoginPage() {
       window.location.assign(safeNext(next));
     };
 
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
-      if (session) redirectToNext();
-    });
+    const queryParams = new URLSearchParams(window.location.search);
+    const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+    const urlError =
+      queryParams.get("error_description") ||
+      hashParams.get("error_description") ||
+      queryParams.get("error") ||
+      hashParams.get("error");
+    if (urlError) {
+      setNotice(urlError);
+    }
 
-    // If the confirmation email already hydrated a session before the listener ran,
-    // redirect after the first paint instead of leaving the user on the form.
-    window.setTimeout(() => {
-      void supabase.auth.getSession().then(({ data }) => {
-        if (active && data.session) redirectToNext();
+    try {
+      const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+        if (session) redirectToNext();
       });
-    }, 0);
 
-    return () => {
-      active = false;
-      sub.subscription.unsubscribe();
-    };
+      // If the confirmation email already hydrated a session before the listener ran,
+      // redirect after the first paint instead of leaving the user on the form.
+      window.setTimeout(() => {
+        void supabase.auth
+          .getSession()
+          .then(({ data }) => {
+            if (active && data.session) redirectToNext();
+          })
+          .catch((err) => {
+            if (active) setNotice(formatAuthError(err));
+          });
+      }, 0);
+
+      return () => {
+        active = false;
+        sub.subscription.unsubscribe();
+      };
+    } catch (err) {
+      setNotice(formatAuthError(err));
+      return () => {
+        active = false;
+      };
+    }
   }, [next]);
 
   async function submitEmail(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
     setNotice(null);
+    const trimmedEmail = email.trim();
     try {
       if (mode === "signup") {
         const { data, error } = await supabase.auth.signUp({
-          email,
+          email: trimmedEmail,
           password,
           options: {
             emailRedirectTo:
@@ -77,7 +118,10 @@ function LoginPage() {
         setNotice("Confirmation email sent. Open it on this device to finish signing in.");
         toast.success("Check your email to confirm your account.");
       } else {
-        const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email: trimmedEmail,
+          password,
+        });
         if (error) throw error;
         if (!data.session) {
           setNotice("Check your inbox and confirm your email before signing in.");
@@ -86,7 +130,7 @@ function LoginPage() {
         window.location.assign(safeNext(next));
       }
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Something went wrong";
+      const message = formatAuthError(err);
       setNotice(message);
       toast.error(message);
     } finally {
@@ -108,7 +152,7 @@ function LoginPage() {
 
       if (error) throw error;
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Google sign-in failed";
+      const message = formatAuthError(err);
 
       setNotice(message);
       toast.error(message);
